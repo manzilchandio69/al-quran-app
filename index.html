@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#064e3b">
+<title>Al-Quran</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+<style>
+:root{--green:#064e3b;--cream:#fbf5e6;--card:#fffdf6;--gold:#c9a227;--ink:#16332a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--cream);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.6;padding-bottom:90px}
+header{position:sticky;top:0;z-index:2;background:var(--green);color:var(--cream);display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:3px solid var(--gold)}
+header b{font:700 1.4rem Amiri,serif;color:#e8c75a}
+select,input,button{font:inherit;border-radius:10px;border:1px solid var(--gold);padding:8px 12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;min-height:44px}
+main{max-width:640px;margin:auto;padding:16px}
+.hero{background:var(--green);color:var(--cream);text-align:center;padding:36px 16px 28px;border-radius:200px 200px 18px 18px;border:3px double var(--gold);margin-bottom:16px}
+.hero h1{font:700 2.6rem Amiri,serif;color:#e8c75a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid button{padding:20px 8px;font-size:1.05rem}
+.card{background:var(--card);border:1px solid #e6d7a8;border-radius:14px;padding:14px;margin-bottom:12px}
+.row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;text-align:start}
+.ar{font:1.7rem/2.5 'Amiri Quran',Amiri,serif;direction:rtl;text-align:right}
+.ur{font-family:'Noto Nastaliq Urdu',serif;direction:rtl;text-align:right;line-height:2.4}
+.en{direction:ltr;text-align:left}
+.meta{display:flex;justify-content:space-between;align-items:center;direction:ltr}
+.saved{background:var(--gold)}
+h2{margin-bottom:12px;color:var(--green)}
+input{width:100%;margin-bottom:12px}
+#count{display:block;width:220px;height:220px;border-radius:50%;margin:20px auto;font-size:4rem;background:var(--green);color:#e8c75a;border:8px double var(--gold)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--green);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--cream);font-size:.8rem;padding:4px}
+.center{text-align:center}
+</style>
+</head>
+<body>
+<header><b>Al-Quran</b>
+<select id="lang" aria-label="Language">
+<option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option>
+</select></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+
+<script>
+const T={
+en:{home:"Home",surahs:"Surahs",dua:"Daily Dua",tas:"Tasbeeh",marks:"Bookmarks",search:"Search name or number",load:"Loading…",err:"Could not load. Check your internet and try again.",retry:"Try again",save:"☆ Bookmark",saved:"★ Saved",none:"No bookmarks yet. Tap ☆ Bookmark under any verse.",reset:"Reset",prev:"Previous",next:"Next",welcome:"Read, reflect and remember",last:"Continue reading",src:"Quran text and translation from AlQuran Cloud"},
+ur:{home:"ہوم",surahs:"سورتیں",dua:"روزانہ دعا",tas:"تسبیح",marks:"بک مارکس",search:"نام یا نمبر تلاش کریں",load:"لوڈ ہو رہا ہے…",err:"لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔",retry:"دوبارہ کوشش کریں",save:"☆ محفوظ کریں",saved:"★ محفوظ",none:"ابھی کوئی بک مارک نہیں۔",reset:"دوبارہ شروع",prev:"پچھلی",next:"اگلی",welcome:"پڑھیں، غور کریں، یاد رکھیں",last:"پڑھنا جاری رکھیں",src:"قرآنی متن اور ترجمہ: AlQuran Cloud"},
+ar:{home:"الرئيسية",surahs:"السور",dua:"أدعية",tas:"التسبيح",marks:"المحفوظات",search:"ابحث بالاسم أو الرقم",load:"جارٍ التحميل…",err:"تعذر التحميل. تحقق من الإنترنت.",retry:"أعد المحاولة",save:"☆ احفظ",saved:"★ محفوظة",none:"لا توجد محفوظات بعد.",reset:"تصفير",prev:"السابقة",next:"التالية",welcome:"اقرأ وتدبّر واذكر",last:"تابع القراءة",src:"نص القرآن من AlQuran Cloud"}
+};
+const API="https://api.alquran.cloud/v1/";
+const ED={en:"en.pickthall",ur:"ur.jalandhry"};
+/* Duas are Quran verses only, fetched by reference */
+const DUAS=["2:201","3:8","14:40","17:24","20:114","21:87","23:118","25:74"];
+const DHIKR=["سُبْحَانَ ٱللَّٰهِ","ٱلْحَمْدُ لِلَّٰهِ","ٱللَّٰهُ أَكْبَرُ","لَا إِلَٰهَ إِلَّا ٱللَّٰهُ"];
+
+const store={
+ get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let lang=store.get("lang","en"), marks=store.get("marks",[]), tas=store.get("tas",{i:0,n:0});
+const cache={}, app=document.getElementById("app");
+const t=k=>T[lang][k];
+const go=h=>location.hash=h;
+
+async function api(path){
+ if(cache[path]) return cache[path];
+ const saved=store.get(path,null);
+ if(saved) return cache[path]=saved;
+ const r=await fetch(API+path);
+ if(!r.ok) throw Error(r.status);
+ const data=(await r.json()).data;
+ store.set(path,data);
+ return cache[path]=data;
+}
+const editions=()=>"quran-uthmani"+(ED[lang]?","+ED[lang]:"");
+
+function verse(s,n,ar,tr,name){
+ const on=marks.some(m=>m.s==s&&m.n==n);
+ return `<article class="card" id="v${n}">
+ <p class="ar" lang="ar">${ar}</p>
+ ${tr?`<p class="${lang}" lang="${lang}">${tr}</p>`:""}
+ <div class="meta"><small>${name} ${s}:${n}</small>
+ <button class="${on?"saved":""}" data-s="${s}" data-n="${n}" data-name="${name}">${on?t("saved"):t("save")}</button></div></article>`;
+}
+
+const pages={
+ home(){
+  const last=store.get("last",null);
+  return `<div class="hero"><p class="ar center">ٱلْقُرْآن</p><h1>Al-Quran</h1><p>${t("welcome")}</p></div>
+  ${last?`<button class="row saved" onclick="go('read/${last.s}')"><span>${t("last")}</span><b>${last.name}</b></button>`:""}
+  <div class="grid">${["surahs","dua","tas","marks"].map(p=>`<button onclick="go('${p}')">${t(p)}</button>`).join("")}</div>
+  <p class="center" style="margin-top:16px"><small>${t("src")}</small></p>`;
+ },
+ async surahs(){
+  const list=await api("surah");
+  return `<h2>${t("surahs")}</h2><input id="q" placeholder="${t("search")}">
+  ${list.map(s=>`<button class="row" data-find="${s.number} ${s.englishName.toLowerCase()} ${s.name}" onclick="go('read/${s.number}')">
+  <span>${s.number}. ${s.englishName}</span><span class="ar">${s.name}</span></button>`).join("")}`;
+ },
+ async read(num){
+  const s=Math.min(114,Math.max(1,parseInt(num)||1));
+  const d=await api(`surah/${s}/editions/${editions()}`);
+  const name=lang=="en"?d[0].englishName:d[0].name;
+  store.set("last",{s,name});
+  return `<h2 class="center">${name}</h2>
+  ${d[0].ayahs.map((a,i)=>verse(s,a.numberInSurah,a.text,d[1]?.ayahs[i].text,name)).join("")}
+  <div class="grid">${s>1?`<button onclick="go('read/${s-1}')">${t("prev")}</button>`:"<span></span>"}
+  ${s<114?`<button onclick="go('read/${s+1}')">${t("next")}</button>`:""}</div>`;
+ },
+ async dua(){
+  const all=await Promise.all(DUAS.map(r=>api(`ayah/${r}/editions/${editions()}`)));
+  return `<h2>${t("dua")}</h2>`+all.map(d=>{
+   const a=d[0];
+   return verse(a.surah.number,a.numberInSurah,a.text,d[1]?.text,lang=="en"?a.surah.englishName:a.surah.name);
+  }).join("");
+ },
+ marks(){
+  return `<h2>${t("marks")}</h2>`+(marks.length?marks.map(m=>`<div class="card"><div class="meta">
+  <button onclick="go('read/${m.s}/${m.n}')">${m.name} ${m.s}:${m.n}</button>
+  <button class="saved" data-s="${m.s}" data-n="${m.n}">${t("saved")}</button></div></div>`).join(""):`<p>${t("none")}</p>`);
+ },
+ tas(){
+  return `<h2 class="center">${t("tas")}</h2>
+  <div class="grid">${DHIKR.map((d,i)=>`<button class="${i==tas.i?"saved":""}" data-dhikr="${i}" lang="ar">${d}</button>`).join("")}</div>
+  <button id="count">${tas.n}</button>
+  <p class="center"><button id="reset">${t("reset")}</button></p>`;
+ }
+};
+
+let turn=0;
+async function render(){
+ const [p,a,v]=(location.hash.slice(1)||"home").split("/");
+ const page=pages[p]?p:"home", mine=++turn;
+ app.dir=lang=="en"?"ltr":"rtl";
+ document.getElementById("nav").innerHTML=["home","surahs","dua","tas","marks"].map(k=>`<button onclick="go('${k}')">${t(k)}</button>`).join("");
+ app.innerHTML=`<p class="center">${t("load")}</p>`;
+ try{
+  const html=await pages[page](a);
+  if(mine!=turn) return;
+  app.innerHTML=html;
+  if(v) document.getElementById("v"+v)?.scrollIntoView({block:"center"});
+  else scrollTo(0,0);
+ }catch(e){
+  if(mine==turn) app.innerHTML=`<p class="center">${t("err")}<br><button onclick="render()">${t("retry")}</button></p>`;
+ }
+}
+
+app.addEventListener("click",e=>{
+ const b=e.target.closest("button"); if(!b) return;
+ if(b.dataset.s){
+  const {s,n,name}=b.dataset;
+  const i=marks.findIndex(m=>m.s==s&&m.n==n);
+  i<0?marks.push({s,n,name}):marks.splice(i,1);
+  store.set("marks",marks);
+  if(location.hash=="#marks") return render();
+  b.classList.toggle("saved",i<0);
+  b.textContent=i<0?t("saved"):t("save");
+ }
+ if(b.dataset.dhikr){tas={i:+b.dataset.dhikr,n:0};store.set("tas",tas);render()}
+ if(b.id=="count"){tas.n++;b.textContent=tas.n;store.set("tas",tas);navigator.vibrate?.(30)}
+ if(b.id=="reset"){tas.n=0;store.set("tas",tas);render()}
+});
+app.addEventListener("input",e=>{
+ if(e.target.id!="q") return;
+ const q=e.target.value.toLowerCase();
+ app.querySelectorAll("[data-find]").forEach(r=>r.style.display=r.dataset.find.includes(q)?"":"none");
+});
+const sel=document.getElementById("lang");
+sel.value=lang;
+sel.onchange=()=>{lang=sel.value;store.set("lang",lang);render()};
+addEventListener("hashchange",render);
+render();
+</script>
+</body>
+</html>
